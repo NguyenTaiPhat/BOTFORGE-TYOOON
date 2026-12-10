@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>BOTFORGE TYCOON — AI Factory Web Game</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- HUD Layer -->
+    <div id="hud">
+      <!-- Top Bar -->
+      <header class="hud-top">
+        <div class="brand-cluster">
+          <div class="brand-badge">
+            <span class="brand-dot"></span>
+            <span class="brand-title">BOTFORGE</span>
+            <span class="brand-sub">TYCOON</span>
+          </div>
+          <div class="stat-pill stat-credits" title="Credits hiện có">
+            <span class="stat-icon">$</span>
+            <div class="stat-body">
+              <span id="hud-credits" class="stat-value">0</span>
+              <span id="hud-income" class="stat-delta">+0/s</span>
+            </div>
+          </div>
+          <div class="stat-pill stat-chips" id="hud-chips-pill" title="Quantum Chips (Tiền tệ Rebirth vĩnh viễn)">
+            <span class="stat-icon">◆</span>
+            <div class="stat-body">
+              <span id="hud-chips" class="stat-value">0</span>
+              <span id="hud-mult" class="stat-delta">x1.00</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Center Event / Overclock Bar -->
+        <div class="hud-center-status">
+          <div id="overclock-bar" class="overclock-pill">
+            <div class="overclock-header">
+              <span id="overclock-label">OVERCLOCK CHARGE</span>
+              <span id="overclock-pct">0%</span>
+            </div>
+            <div class="progress-track">
+              <div id="overclock-fill" class="progress-fill"></div>
+            </div>
+          </div>
+          <div id="event-banner" class="event-banner hidden">
+            <span class="event-pulse"></span>
+            <span id="event-text">SATELLITE DROP DETECTED!</span>
+          </div>
+        </div>
+
+        <!-- Right Action Controls -->
+        <div class="hud-actions">
+          <button id="btn-upgrades" class="hud-btn btn-cyan" title="Nâng cấp Robot (Phím U)">
+            <span class="btn-emoji">⚡</span>
+            <span class="btn-label">Nâng cấp</span>
+            <span id="badge-upgrades" class="btn-badge hidden">!</span>
+          </button>
+          <button id="btn-reboot" class="hud-btn btn-purple" title="System Reboot / Rebirth (Phím R)">
+            <span class="btn-emoji">❖</span>
+            <span class="btn-label">Reboot</span>
+            <span id="badge-reboot" class="btn-badge hidden">!</span>
+          </button>
+          <button id="btn-achievements" class="hud-btn btn-amber" title="Thành tựu (Phím M)">
+            <span class="btn-emoji">★</span>
+            <span class="btn-label">Mốc</span>
+          </button>
+          <button id="btn-sound" class="hud-btn btn-icon" title="Bật/Tắt âm thanh">🔊</button>
+          <button id="btn-settings" class="hud-btn btn-icon" title="Cài đặt & Lưu game">⚙</button>
+        </div>
+      </header>
+
+      <!-- Left Sidebar: Quest Tracker & Factory Stats -->
+      <aside class="hud-left">
+        <div class="quest-card" id="quest-card">
+          <div class="quest-tag">NHIỆM VỤ HIỆN TẠI</div>
+          <div id="quest-title" class="quest-title">Khai thác tài nguyên tại Zone 1</div>
+          <div id="quest-desc" class="quest-desc">Di chuyển (WASD / kéo chuột) tới gần bãi phế liệu phía dưới để Laser tự đào.</div>
+          <div class="quest-footer">
+            <div class="progress-track thin">
+              <div id="quest-fill" class="progress-fill cyan"></div>
+            </div>
+            <span id="quest-reward" class="quest-reward">+$25</span>
+          </div>
+        </div>
+
+        <div class="mini-stats-card">
+          <div class="mini-row">
+            <span class="mini-label">Balo Robot</span>
+            <span id="hud-cargo" class="mini-val">0 / 8</span>
+          </div>
+          <div class="progress-track thin">
+            <div id="hud-cargo-fill" class="progress-fill amber"></div>
+          </div>
+          <div class="mini-grid">
+            <div class="mini-chip">
+              <span>Drones</span>
+              <strong id="hud-drones">0 / 4</strong>
+            </div>
+            <div class="mini-chip">
+              <span>Công trình</span>
+              <strong id="hud-pads">0 / 22</strong>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Toast Notifications -->
+      <div id="toast-container" class="toast-container"></div>
+
+      <!-- Bottom Bar: Controls Hint & Quick Teleport -->
+      <footer class="hud-bottom">
+        <div class="controls-hint">
+          <span class="kbd">WASD</span> / <span class="kbd">Kéo chuột</span> Di chuyển
+          <span class="sep">•</span>
+          <span class="kbd">U</span> Nâng cấp
+          <span class="sep">•</span>
+          <span class="kbd">R</span> Reboot
+          <span class="sep">•</span>
+          <span class="kbd">Space</span> Về Nhà Máy
+          <span class="sep">•</span>
+          <span class="kbd">Cuộn</span> Zoom
+        </div>
+
+        <div class="bottom-right-cluster">
+          <button id="btn-home" class="hud-btn btn-subtle" title="Dịch chuyển nhanh về Nhà Máy (Space)">
+            ⌂ Về Nhà Máy
+          </button>
+          <div class="minimap-shell">
+            <canvas id="minimap-canvas" width="164" height="138"></canvas>
+            <span class="minimap-label">RADAR</span>
+          </div>
+        </div>
+      </footer>
+    </div>
+
+    <!-- Modal Backdrop -->
+    <div id="modal-backdrop" class="modal-backdrop hidden">
+      <!-- Upgrades Modal -->
+      <section id="modal-upgrades" class="modal-card hidden" role="dialog" aria-label="Trạm Nâng Cấp Robot">
+        <div class="modal-header">
+          <div>
+            <div class="modal-eyebrow">UPGRADE TERMINAL</div>
+            <h2 class="modal-title">Nâng Cấp Robot & Tự Động Hóa</h2>
+          </div>
+          <button class="modal-close" data-close="true">✕</button>
+        </div>
+        <div class="modal-body" id="upgrades-list"></div>
+      </section>
+
+      <!-- Reboot / Rebirth Modal -->
+      <section id="modal-reboot" class="modal-card modal-wide hidden" role="dialog" aria-label="System Reboot">
+        <div class="modal-header">
+          <div>
+            <div class="modal-eyebrow purple">SYSTEM REBOOT v2.0 // PRESTIGE</div>
+            <h2 class="modal-title">Khởi Động Lại Nhà Máy & Cây Lượng Tử</h2>
+          </div>
+          <button class="modal-close" data-close="true">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="reboot-hero">
+            <div class="reboot-hero-left">
+              <div class="reboot-stat-line">
+                <span>Tổng thu nhập vòng này:</span>
+                <strong id="reboot-lifetime">$0</strong>
+              </div>
+              <div class="reboot-stat-line">
+                <span>Trạng thái Lõi AGI:</span>
+                <strong id="reboot-agi-status">Chưa hoàn thiện (0 / 3)</strong>
+              </div>
+              <div class="reboot-stat-line">
+                <span>Quantum Chips đang có:</span>
+                <strong id="reboot-current-chips" class="text-purple">0 ◆ (+0% thu nhập)</strong>
+              </div>
+              <div class="reboot-stat-line">
+                <span>Nhận thêm khi Reboot:</span>
+                <strong id="reboot-pending-chips" class="text-gold">+0 ◆</strong>
+              </div>
+            </div>
+            <div class="reboot-hero-right">
+              <button id="btn-do-reboot" class="reboot-cta" disabled>
+                KÍCH HOẠT SYSTEM REBOOT
+              </button>
+              <p id="reboot-hint" class="reboot-hint">
+                Đạt ít nhất $1.00M tổng thu nhập hoặc hoàn thiện AGI Core để nhận Quantum Chips.
+              </p>
+            </div>
+          </div>
+
+          <h3 class="section-heading">Quantum Tech Tree (Hiệu lực vĩnh viễn sau mọi lần Reboot)</h3>
+          <div id="tech-tree-list" class="tech-grid"></div>
+        </div>
+      </section>
+
+      <!-- Achievements Modal -->
+      <section id="modal-achievements" class="modal-card hidden" role="dialog" aria-label="Thành tựu">
+        <div class="modal-header">
+          <div>
+            <div class="modal-eyebrow amber">FACTORY MILESTONES</div>
+            <h2 class="modal-title">Thành Tựu & Phần Thưởng</h2>
+          </div>
+          <button class="modal-close" data-close="true">✕</button>
+        </div>
+        <div class="modal-body" id="achievements-list"></div>
+      </section>
+
+      <!-- Settings / Save Modal -->
+      <section id="modal-settings" class="modal-card hidden" role="dialog" aria-label="Cài đặt">
+        <div class="modal-header">
+          <div>
+            <div class="modal-eyebrow">SYSTEM & PERSISTENCE</div>
+            <h2 class="modal-title">Cài Đặt & Quản Lý Save</h2>
+          </div>
+          <button class="modal-close" data-close="true">✕</button>
+        </div>
+        <div class="modal-body settings-body">
+          <div class="setting-row">
+            <div>
+              <strong>Âm thanh Web Audio SFX</strong>
+              <p>Hiệu ứng đào, nạp tiền Buy Pad, mở khóa máy móc.</p>
+            </div>
+            <button id="setting-sound-toggle" class="hud-btn btn-cyan">Đang BẬT</button>
+          </div>
+          <div class="setting-row">
+            <div>
+              <strong>Tự động lưu (Auto-Save)</strong>
+              <p id="setting-last-save">Lưu tự động vào trình duyệt mỗi 10 giây.</p>
+            </div>
+            <button id="btn-manual-save" class="hud-btn btn-subtle">Lưu ngay</button>
+          </div>
+          <div class="setting-block">
+            <strong>Xuất / Nhập mã Save (Base64)</strong>
+            <p>Sao lưu tiến độ sang trình duyệt hoặc máy khác.</p>
+            <textarea id="save-code-box" rows="3" placeholder="Nhấn 'Xuất mã' hoặc dán mã Save vào đây..."></textarea>
+            <div class="setting-actions">
+              <button id="btn-export-save" class="hud-btn btn-cyan">Xuất mã Save</button>
+              <button id="btn-import-save" class="hud-btn btn-amber">Nhập mã Save</button>
+              <button id="btn-hard-reset" class="hud-btn btn-danger">Xóa toàn bộ Save</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Offline Earnings Welcome Modal -->
+      <section id="modal-offline" class="modal-card hidden" role="dialog" aria-label="Thu nhập ngoại tuyến">
+        <div class="modal-header">
+          <div>
+            <div class="modal-eyebrow">WELCOME BACK, ENGINEER</div>
+            <h2 class="modal-title">Nhà Máy Đã Tự Chạy Khi Bạn Vắng Mặt</h2>
+          </div>
+          <button class="modal-close" data-close="true">✕</button>
+        </div>
+        <div class="modal-body offline-body">
+          <p id="offline-duration" class="offline-sub">Thời gian vắng mặt: 0 phút</p>
+          <div id="offline-amount" class="offline-big">+$0</div>
+          <p class="offline-note">Dây chuyền Auto-Dropper và đội Drone đã tiếp tục sản xuất trong lúc bạn rời đi (tối đa 8 tiếng).</p>
+          <button id="btn-claim-offline" class="reboot-cta">NHẬN THƯỞNG NGAY</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
