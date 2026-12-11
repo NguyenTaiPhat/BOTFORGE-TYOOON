@@ -5,8 +5,23 @@ export class InputManager {
     this.canvas = canvas;
     this.callbacks = callbacks;
     this.keys = new Set();
-    this.zoom = 0.92;
-    this.targetZoom = 0.92;
+    const isShortScreen = Math.min(window.innerWidth || 1280, window.innerHeight || 800) <= 460;
+    this.zoom = isShortScreen ? 0.78 : 0.9;
+    this.targetZoom = this.zoom;
+
+    // Multi-touch pinch tracking on canvas
+    this._canvasPointers = new Map();
+    this._pinchDist = 0;
+
+    // Dedicated docked mobile virtual joystick (independent pointerId for multi-touch with skills)
+    this.vjoy = {
+      active: false,
+      pointerId: null,
+      dx: 0,
+      dy: 0,
+      padEl: null,
+      knobEl: null,
+    };
 
     this.joystick = {
       active: false,
@@ -33,8 +48,23 @@ export class InputManager {
       if (key === ' ' && !e.repeat) {
         e.preventDefault();
         this.callbacks.onTeleportHome?.();
+      } else if (key === 'tab' && !e.repeat) {
+        e.preventDefault();
+        this.callbacks.onToggleModal?.('maps');
+      } else if (key === 'c' && !e.repeat) {
+        this.callbacks.onToggleModal?.('crafting');
+      } else if (key === 'shift' && !e.repeat) {
+        this.callbacks.onSkillDash?.();
+      } else if (key === 'q' && !e.repeat) {
+        this.callbacks.onSkillEmp?.();
+      } else if (key === 'e' && !e.repeat) {
+        this.callbacks.onSkillHyperbeam?.();
+      } else if (key === 'f' && !e.repeat) {
+        this.callbacks.onTriggerOverclock?.();
       } else if (key === 'u' && !e.repeat) {
         this.callbacks.onToggleModal?.('upgrades');
+      } else if (key === 't' && !e.repeat) {
+        this.callbacks.onToggleModal?.('talents');
       } else if (key === 'r' && !e.repeat) {
         this.callbacks.onToggleModal?.('reboot');
       } else if (key === 'm' && !e.repeat) {
@@ -50,7 +80,10 @@ export class InputManager {
 
     window.addEventListener('blur', () => {
       this.keys.clear();
+      this._canvasPointers.clear();
+      this._pinchDist = 0;
       this._resetJoystick();
+      this._resetVirtualJoystick();
     });
 
     this.canvas.addEventListener('pointerdown', (e) => {
@@ -60,6 +93,16 @@ export class InputManager {
       const rect = this.canvas.getBoundingClientRect();
       const sx = e.clientX - rect.left;
       const sy = e.clientY - rect.top;
+      this._canvasPointers.set(e.pointerId, { x: sx, y: sy });
+
+      // 2-finger pinch-to-zoom on touch screens
+      if (this._canvasPointers.size >= 2) {
+        this._resetJoystick();
+        const pts = [...this._canvasPointers.values()];
+        this._pinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        return;
+      }
+
       this.joystick.active = true;
       this.joystick.pointerId = e.pointerId;
       this.joystick.originX = sx;
@@ -73,10 +116,26 @@ export class InputManager {
     });
 
     this.canvas.addEventListener('pointermove', (e) => {
-      if (!this.joystick.active || e.pointerId !== this.joystick.pointerId) return;
       const rect = this.canvas.getBoundingClientRect();
       const sx = e.clientX - rect.left;
       const sy = e.clientY - rect.top;
+
+      if (this._canvasPointers.has(e.pointerId)) {
+        this._canvasPointers.set(e.pointerId, { x: sx, y: sy });
+      }
+
+      if (this._canvasPointers.size >= 2) {
+        const pts = [...this._canvasPointers.values()];
+        const curDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        if (this._pinchDist > 12 && curDist > 12) {
+          const ratio = curDist / this._pinchDist;
+          this.targetZoom = clamp(this.targetZoom * ratio, 0.52, 1.38);
+        }
+        this._pinchDist = curDist;
+        return;
+      }
+
+      if (!this.joystick.active || e.pointerId !== this.joystick.pointerId) return;
       const vx = sx - this.joystick.originX;
       const vy = sy - this.joystick.originY;
       const len = Math.hypot(vx, vy);
@@ -97,6 +156,10 @@ export class InputManager {
     });
 
     const endPointer = (e) => {
+      this._canvasPointers.delete(e.pointerId);
+      if (this._canvasPointers.size < 2) {
+        this._pinchDist = 0;
+      }
       if (!this.joystick.active || e.pointerId !== this.joystick.pointerId) return;
       const elapsed = performance.now() - this.joystick.downTime;
       if (!this.joystick.moved && elapsed < 320) {
@@ -113,10 +176,75 @@ export class InputManager {
       (e) => {
         e.preventDefault();
         const delta = e.deltaY > 0 ? -0.08 : 0.08;
-        this.targetZoom = clamp(this.targetZoom + delta, 0.58, 1.38);
+        this.targetZoom = clamp(this.targetZoom + delta, 0.56, 1.38);
       },
       { passive: false }
     );
+  }
+
+  attachVirtualJoystick(padEl, knobEl) {
+    if (!padEl || !knobEl) return;
+    this.vjoy.padEl = padEl;
+    this.vjoy.knobEl = knobEl;
+
+    const updateFromEvent = (e) => {
+      const rect = padEl.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const maxR = Math.max(24, rect.width * 0.36);
+      const vx = e.clientX - cx;
+      const vy = e.clientY - cy;
+      const len = Math.hypot(vx, vy);
+      const clamped = Math.min(len, maxR);
+      if (len > 4) {
+        const nx = (vx / len) * (clamped / maxR);
+        const ny = (vy / len) * (clamped / maxR);
+        this.vjoy.dx = nx;
+        this.vjoy.dy = ny;
+        const cssScale = Math.max(0.5, rect.width / Math.max(1, padEl.offsetWidth || rect.width));
+        const tx = ((vx / len) * clamped) / cssScale;
+        const ty = ((vy / len) * clamped) / cssScale;
+        knobEl.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0)`;
+      } else {
+        this.vjoy.dx = 0;
+        this.vjoy.dy = 0;
+        knobEl.style.transform = 'translate3d(0, 0, 0)';
+      }
+    };
+
+    padEl.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.callbacks.onUserInteract?.();
+      padEl.setPointerCapture?.(e.pointerId);
+      this.vjoy.active = true;
+      this.vjoy.pointerId = e.pointerId;
+      padEl.classList.add('active');
+      updateFromEvent(e);
+    });
+
+    padEl.addEventListener('pointermove', (e) => {
+      if (!this.vjoy.active || e.pointerId !== this.vjoy.pointerId) return;
+      e.preventDefault();
+      updateFromEvent(e);
+    });
+
+    const release = (e) => {
+      if (!this.vjoy.active || e.pointerId !== this.vjoy.pointerId) return;
+      this._resetVirtualJoystick();
+    };
+    padEl.addEventListener('pointerup', release);
+    padEl.addEventListener('pointercancel', release);
+  }
+
+  _resetVirtualJoystick() {
+    this.vjoy.active = false;
+    this.vjoy.pointerId = null;
+    this.vjoy.dx = 0;
+    this.vjoy.dy = 0;
+    if (this.vjoy.padEl) this.vjoy.padEl.classList.remove('active');
+    if (this.vjoy.knobEl) this.vjoy.knobEl.style.transform = 'translate3d(0, 0, 0)';
   }
 
   _resetJoystick() {
@@ -137,6 +265,9 @@ export class InputManager {
     if (x !== 0 || y !== 0) {
       const len = Math.hypot(x, y);
       return { x: x / len, y: y / len };
+    }
+    if (this.vjoy.active && (Math.abs(this.vjoy.dx) > 0.04 || Math.abs(this.vjoy.dy) > 0.04)) {
+      return { x: this.vjoy.dx, y: this.vjoy.dy };
     }
     if (this.joystick.active && this.joystick.moved) {
       return { x: this.joystick.dx, y: this.joystick.dy };

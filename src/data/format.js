@@ -1,15 +1,18 @@
-const SUFFIXES = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc'];
+const SUFFIXES = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc'];
 
 export function formatNumber(n) {
   if (!Number.isFinite(n)) return '0';
+  const sign = n < 0 ? '-' : '';
   const abs = Math.abs(n);
   if (abs < 1000) {
-    return abs >= 100 ? Math.floor(n).toString() : (Number.isInteger(n) ? n.toString() : n.toFixed(1).replace(/\.0$/, ''));
+    return `${sign}${Math.floor(abs)}`;
   }
   const tier = Math.min(SUFFIXES.length - 1, Math.floor(Math.log10(abs) / 3));
-  const scaled = n / Math.pow(10, tier * 3);
+  const scaled = abs / Math.pow(10, tier * 3);
   const digits = scaled >= 100 ? 0 : scaled >= 10 ? 1 : 2;
-  return `${scaled.toFixed(digits)}${SUFFIXES[tier]}`;
+  const factor = Math.pow(10, digits);
+  const truncated = Math.floor(scaled * factor + 1e-9) / factor;
+  return `${sign}${truncated.toFixed(digits)}${SUFFIXES[tier]}`;
 }
 
 export function formatMoney(n) {

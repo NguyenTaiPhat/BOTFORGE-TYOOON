@@ -10,7 +10,9 @@ export function syncDrones(engine) {
     if (shouldExist && !existing) {
       engine.drones.push({
         id: cfg.id,
+        mapId: cfg.mapId || 'terra',
         name: cfg.name,
+        role: cfg.role || 'harvester',
         x: cfg.homeX,
         y: cfg.homeY,
         homeX: cfg.homeX,
@@ -24,29 +26,38 @@ export function syncDrones(engine) {
         color: cfg.color,
         state: 'SEEK',
         targetNode: null,
+        boostTargetId: null,
+        boostTimer: 0,
         cargo: [],
         depositTimer: 0,
-        targetLineId: 1,
+        targetLineId:
+          cfg.mapId === 'aether' ? 5 : cfg.mapId === 'cryo' ? 4 : cfg.mapId === 'volcano' ? 3 : 1,
       });
     }
   }
 }
 
-export function getBestConveyorLine(engine) {
-  const unlockedLines = CONVEYOR_LINES.filter((l) => engine.isLineUnlocked(l.id));
-  if (unlockedLines.length <= 1) return unlockedLines[0] || CONVEYOR_LINES[0];
+export function getBestConveyorLine(engine, mapId = engine.currentMapId) {
+  const mapLines = CONVEYOR_LINES.filter((l) => (l.mapId || 'terra') === mapId);
+  const unlockedLines = mapLines.filter((l) => engine.isLineUnlocked(l.id));
+  if (unlockedLines.length <= 1) return unlockedLines[0] || mapLines[0] || CONVEYOR_LINES[0];
 
   let bestLine = unlockedLines[0];
-  let bestMult = -1;
+  let bestScore = -1;
   for (const line of unlockedLines) {
     let mult = 1;
+    let cloneMult = 1;
     for (const m of Object.values(MACHINES)) {
       if (m.lineId === line.id && engine.unlockedPads.has(m.id)) {
-        mult *= m.mult;
+        mult *= engine.getMachineEffectiveMult(m.id);
+        if (m.isDuplicator) {
+          cloneMult *= 1 + engine.getDuplicatorChance(m.id);
+        }
       }
     }
-    if (mult > bestMult) {
-      bestMult = mult;
+    const score = mult * cloneMult;
+    if (score > bestScore) {
+      bestScore = score;
       bestLine = line;
     }
   }
@@ -54,13 +65,29 @@ export function getBestConveyorLine(engine) {
 }
 
 export function updateDrones(engine, dt) {
-  const boost = engine.getDroneBoostMultiplier();
+  const powerEff = engine.getPowerEfficiency();
+  const boost = engine.getDroneBoostMultiplier() * powerEff;
+  const extraCargo = (engine.upgradeLevels.droneCargo || 0) * 2;
+  engine.boostedMachineId = null;
 
   for (const drone of engine.drones) {
+    if (!engine.unlockedMaps.has(drone.mapId)) continue;
+    const isCurrent = drone.mapId === engine.currentMapId;
+    const state = engine.mapStates[drone.mapId];
+    if (!state) continue;
+
     drone.rotorAngle += dt * 18;
     const speed = drone.baseSpeed * boost;
+
+    if (drone.role === 'support') {
+      updateSupportDrone(engine, drone, speed, dt, isCurrent);
+      continue;
+    }
+
     const minePower = drone.baseMinePower * boost;
-    const capacity = Math.round(drone.baseCapacity * (1 + (engine.upgradeLevels.droneBoost || 0) * 0.15));
+    const capacity = Math.round(
+      (drone.baseCapacity + extraCargo) * (1 + (engine.upgradeLevels.droneBoost || 0) * 0.12)
+    );
 
     if (drone.state === 'SEEK') {
       if (drone.cargo.length >= capacity) {
@@ -70,11 +97,10 @@ export function updateDrones(engine, dt) {
       }
 
       if (!drone.targetNode || !drone.targetNode.alive) {
-        drone.targetNode = pickBestNodeForDrone(engine, drone);
+        drone.targetNode = pickBestNodeForDrone(engine, drone, state);
       }
 
       if (!drone.targetNode) {
-        // Hover near home while waiting for nodes to respawn
         moveTowards(drone, drone.homeX, drone.homeY, speed * 0.65, dt);
         continue;
       }
@@ -103,22 +129,21 @@ export function updateDrones(engine, dt) {
         continue;
       }
 
-      // Face node & fire laser
       drone.angle = Math.atan2(drone.targetNode.y - drone.y, drone.targetNode.x - drone.x);
       drone.targetNode.hp -= minePower * dt;
       drone.targetNode.hitShake = 0.09;
 
-      if (Math.random() < dt * 7) {
+      if (isCurrent && Math.random() < dt * 7) {
         engine.vfx.spawnSpark(drone.targetNode.x, drone.targetNode.y, drone.color, 1, 60, 0.22);
       }
 
       if (drone.targetNode.hp <= 0) {
-        harvestNode(engine, drone.targetNode, drone, capacity, true);
+        harvestNode(engine, drone.targetNode, drone, capacity, true, drone.mapId);
         drone.targetNode = null;
         drone.state = drone.cargo.length >= capacity ? 'RETURN' : 'SEEK';
       }
     } else if (drone.state === 'RETURN') {
-      const bestLine = getBestConveyorLine(engine);
+      const bestLine = getBestConveyorLine(engine, drone.mapId);
       drone.targetLineId = bestLine.id;
       const d = dist(drone.x, drone.y, bestLine.intake.x, bestLine.intake.y);
       if (d <= bestLine.intake.r + 12) {
@@ -135,19 +160,58 @@ export function updateDrones(engine, dt) {
         continue;
       }
       if (drone.depositTimer <= 0) {
-        const itemType = drone.cargo.pop();
-        engine.spawnBeltItem(line.id, itemType, line.startX + 8);
-        engine.vfx.spawnArcOrb(
-          drone.x,
-          drone.y,
-          line.intake.x,
-          line.intake.y,
-          RESOURCES[itemType]?.color || drone.color,
-          0.18
-        );
-        engine.addOverclockCharge(1.2);
-        drone.depositTimer = 0.12;
+        const entry = drone.cargo.pop();
+        const itemType = typeof entry === 'string' ? entry : entry.type;
+        const isGolden = typeof entry === 'object' ? !!entry.golden : false;
+        engine.spawnBeltItem(line.id, itemType, line.startX + 8, { isGolden, mapId: drone.mapId });
+        if (isCurrent) {
+          engine.vfx.spawnArcOrb(
+            drone.x,
+            drone.y,
+            line.intake.x,
+            line.intake.y,
+            isGolden ? '#fde047' : RESOURCES[itemType]?.color || drone.color,
+            0.18
+          );
+        }
+        engine.addOverclockCharge(1.1);
+        drone.depositTimer = 0.11;
       }
+    }
+  }
+}
+
+function updateSupportDrone(engine, drone, speed, dt, isCurrent) {
+  const unlockedMachines = Object.values(MACHINES).filter(
+    (m) => (m.mapId || 'terra') === drone.mapId && engine.unlockedPads.has(m.id)
+  );
+  if (unlockedMachines.length === 0) {
+    moveTowards(drone, drone.homeX, drone.homeY, speed * 0.7, dt);
+    return;
+  }
+
+  drone.boostTimer -= dt;
+  let target = unlockedMachines.find((m) => m.id === drone.boostTargetId);
+  if (!target || drone.boostTimer <= 0) {
+    const idx = target ? unlockedMachines.indexOf(target) : -1;
+    target = unlockedMachines[(idx + 1) % unlockedMachines.length];
+    drone.boostTargetId = target.id;
+    drone.boostTimer = 6.5;
+  }
+
+  const hoverX = target.x;
+  const hoverY = target.y - 44;
+  const d = dist(drone.x, drone.y, hoverX, hoverY);
+  if (d > 14) {
+    moveTowards(drone, hoverX, hoverY, speed, dt);
+    drone.state = 'SEEK';
+  } else {
+    drone.state = 'BOOST';
+    drone.angle = Math.PI / 2;
+    engine.boostedMachineId = target.id;
+    engine.addOverclockCharge(dt * 0.9);
+    if (isCurrent && Math.random() < dt * 5) {
+      engine.vfx.spawnSpark(target.x, target.y, '#4ade80', 1, 45, 0.25);
     }
   }
 }
@@ -163,18 +227,33 @@ function moveTowards(drone, tx, ty, speed, dt) {
   drone.angle = Math.atan2(dy, dx);
 }
 
-function pickBestNodeForDrone(engine, drone) {
+function pickBestNodeForDrone(engine, drone, state) {
+  const mode = engine.droneMode || 'balanced';
   let best = null;
   let bestScore = -Infinity;
-  for (const node of engine.nodes) {
-    if (!node.alive || node.isEvent) continue;
-    if (node.zone > drone.maxZone) continue;
-    if (!engine.isZoneUnlocked(node.zone)) continue;
+
+  for (const node of state.nodes) {
+    if (!node.alive) continue;
+    if (node.isEvent && !node.isBoss && mode !== 'value') continue;
+    if (node.zone > drone.maxZone && !node.isEvent) continue;
+    if (node.zone > 0 && !engine.isZoneUnlocked(node.zone, drone.mapId)) continue;
 
     const res = RESOURCES[node.type];
     const d = dist(drone.x, drone.y, node.x, node.y);
-    // Favor highest unlocked zone value first, then closeness
-    const score = res.baseValue * 40 - d;
+    const surgeBonus = engine.getMarketSurgeMultiplier(node.type) > 1 ? 1.8 : 1;
+    const goldenBonus = node.isGolden ? 2.2 : 1;
+    const bossBonus = node.isBoss ? 40000 : 0;
+    const effVal = res.baseValue * surgeBonus * goldenBonus;
+
+    let score;
+    if (mode === 'value') {
+      score = effVal * 95 + bossBonus + (node.isEvent ? 20000 : 0) - d * 0.45;
+    } else if (mode === 'fast') {
+      score = effVal * 8 - d * 2.4;
+    } else {
+      score = effVal * 42 + (node.isBoss ? 12000 : 0) - d;
+    }
+
     if (score > bestScore) {
       bestScore = score;
       best = node;

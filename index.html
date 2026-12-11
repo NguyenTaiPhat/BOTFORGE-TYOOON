@@ -2,108 +2,320 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>BOTFORGE TYCOON — AI Factory Web Game</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0b1222" />
+  <title>BOTFORGE TYCOON v4.5 — Pixel Edition</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;600;700&family=VT323&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
   <div id="app">
     <canvas id="game-canvas"></canvas>
 
+    <!-- Title Screen Overlay (Live animated pixel factory runs behind it!) -->
+    <div id="title-screen" class="title-screen">
+      <div class="title-card">
+        <div class="title-badge-row">
+          <span class="ico" data-ico="robot" data-ico-cls="lg"></span>
+          <span class="title-eyebrow">16-BIT SCI-FI PIXEL EDITION // v4.5</span>
+          <span class="ico" data-ico="aether" data-ico-cls="lg"></span>
+        </div>
+        <h1 class="title-logo">BOTFORGE TYCOON</h1>
+        <p class="title-tagline">
+          Xây đế chế nhà máy tự động trên 4 Hành Tinh, rèn 12 Trang Bị Robot, cộng 12 Tài Năng và hạ gục Boss 2 Pha!
+        </p>
+        <div class="title-features">
+          <span class="title-chip"><span class="ico" data-ico="map" data-ico-cls="sm"></span> 4 Hành Tinh</span>
+          <span class="title-chip"><span class="ico" data-ico="talent" data-ico-cls="sm"></span> 12 Tài Năng</span>
+          <span class="title-chip"><span class="ico" data-ico="bossCore" data-ico-cls="sm"></span> Boss 2 Pha</span>
+          <span class="title-chip"><span class="ico" data-ico="musicOn" data-ico-cls="sm"></span> Chiptune 8-Bit</span>
+        </div>
+        <div class="title-actions">
+          <button id="btn-start-continue" class="pixel-cta primary" type="button">
+            <span class="ico" data-ico="play"></span>
+            <span id="btn-start-label">BẮT ĐẦU CHƠI</span>
+          </button>
+          <button id="btn-start-new" class="pixel-cta secondary hidden" type="button">
+            <span class="ico" data-ico="refresh"></span>
+            <span>CHƠI MỚI TỪ ĐẦU</span>
+          </button>
+        </div>
+        <div class="title-hint">
+          <span class="hint-desktop">Di chuyển <span class="kbd">WASD</span> • Kỹ năng <span class="kbd">Shift</span> <span class="kbd">Q</span> <span class="kbd">E</span> <span class="kbd">F</span> • Nhạc nền Chiptune tắt mặc định</span>
+          <span class="hint-mobile">Kéo cần điều khiển góc trái • Bấm kỹ năng góc phải • Chụm 2 ngón để Zoom • Xoay ngang để chơi toàn màn hình</span>
+        </div>
+      </div>
+    </div>
+
     <!-- HUD Layer -->
     <div id="hud">
-      <!-- Top Bar -->
+      <!-- Top Bar (Strictly single-row at 1280x800!) -->
       <header class="hud-top">
         <div class="brand-cluster">
           <div class="brand-badge">
             <span class="brand-dot"></span>
             <span class="brand-title">BOTFORGE</span>
-            <span class="brand-sub">TYCOON</span>
+            <span class="brand-sub">v4.5</span>
           </div>
           <div class="stat-pill stat-credits" title="Credits hiện có">
-            <span class="stat-icon">$</span>
+            <span class="stat-icon" data-ico="dollar"></span>
             <div class="stat-body">
-              <span id="hud-credits" class="stat-value">0</span>
-              <span id="hud-income" class="stat-delta">+0/s</span>
+              <span id="hud-credits" class="stat-value">$0</span>
+              <span id="hud-income" class="stat-delta">+$0/s</span>
             </div>
           </div>
-          <div class="stat-pill stat-chips" id="hud-chips-pill" title="Quantum Chips (Tiền tệ Rebirth vĩnh viễn)">
-            <span class="stat-icon">◆</span>
+          <div class="stat-pill stat-chips" id="hud-chips-pill" title="Quantum Chips & Hệ số nhân tổng">
+            <span class="stat-icon" data-ico="chip"></span>
             <div class="stat-body">
               <span id="hud-chips" class="stat-value">0</span>
               <span id="hud-mult" class="stat-delta">x1.00</span>
             </div>
           </div>
+          <div class="stat-pill stat-power" id="hud-power-pill" title="Điện năng Nhà Máy (MW) — Nếu vượt mức sẽ Sụt áp giảm hiệu suất!">
+            <span class="stat-icon" data-ico="bolt"></span>
+            <div class="stat-body">
+              <span id="hud-power" class="stat-value">0/30</span>
+              <span id="hud-power-state" class="stat-delta">MW 100%</span>
+            </div>
+          </div>
         </div>
 
-        <!-- Center Event / Overclock Bar -->
+        <!-- Center Overclock, RPG Boss HP Bar & Event Pills -->
         <div class="hud-center-status">
-          <div id="overclock-bar" class="overclock-pill">
+          <button id="overclock-bar" class="overclock-pill" type="button" title="Nhấn [F] hoặc click khi đầy 100% để kích hoạt Super Overclock">
             <div class="overclock-header">
-              <span id="overclock-label">OVERCLOCK CHARGE</span>
+              <span id="overclock-label">OVERCLOCK</span>
               <span id="overclock-pct">0%</span>
             </div>
             <div class="progress-track">
               <div id="overclock-fill" class="progress-fill"></div>
             </div>
-          </div>
-          <div id="event-banner" class="event-banner hidden">
-            <span class="event-pulse"></span>
-            <span id="event-text">SATELLITE DROP DETECTED!</span>
+          </button>
+
+          <!-- Floating Center Stack below Overclock -->
+          <div class="center-floating-stack">
+            <!-- RPG Boss HP Bar (Hidden unless Sector Boss is alive!) -->
+            <div id="boss-hud-bar" class="boss-hud-bar hidden">
+              <div class="boss-hud-top">
+                <span class="boss-hud-title">
+                  <span class="ico" data-ico="bossCore" data-ico-cls="sm"></span>
+                  <span id="boss-hud-name">SECTOR BOSS</span>
+                </span>
+                <span id="boss-hud-phase" class="boss-phase-tag">PHA 1</span>
+                <span id="boss-hud-timer" class="boss-timer-tag">60s</span>
+              </div>
+              <div class="boss-hp-track">
+                <div id="boss-hud-fill" class="boss-hp-fill"></div>
+                <span id="boss-hud-pct" class="boss-hp-pct">100%</span>
+              </div>
+            </div>
+
+            <div id="event-pills" class="event-pills">
+              <div id="event-rogue" class="event-banner danger hidden">
+                <span class="ico" data-ico="skull" data-ico-cls="sm"></span>
+                <span id="event-rogue-text">ĐỘT KÍCH!</span>
+              </div>
+              <div id="event-banner" class="event-banner gold hidden">
+                <span class="ico" data-ico="antenna" data-ico-cls="sm"></span>
+                <span id="event-text">VỆ TINH RƠI!</span>
+              </div>
+              <div id="event-surge" class="event-banner cyan hidden">
+                <span class="ico" data-ico="dollar" data-ico-cls="sm"></span>
+                <span id="event-surge-text">SỐT GIÁ</span>
+              </div>
+              <div id="event-storm" class="event-banner cyan hidden">
+                <span class="ico" data-ico="bolt" data-ico-cls="sm"></span>
+                <span id="event-storm-text">BÃO NĂNG LƯỢNG</span>
+              </div>
+              <div id="event-shrine" class="event-banner cyan hidden">
+                <span class="ico" data-ico="shrine" data-ico-cls="sm"></span>
+                <span id="event-shrine-text">PHƯỚC LÀNH ĐỀN</span>
+              </div>
+              <div id="event-contract-buff" class="event-banner green hidden">
+                <span class="ico" data-ico="contract" data-ico-cls="sm"></span>
+                <span id="event-buff-text">BUFF HĐ x1.25</span>
+              </div>
+              <div id="event-blizzard" class="event-banner cyan hidden">
+                <span class="ico" data-ico="cryo" data-ico-cls="sm"></span>
+                <span id="event-blizzard-text">BÃO TUYẾT +25% CRYO</span>
+              </div>
+              <div id="event-armor-break" class="event-banner gold hidden">
+                <span class="ico" data-ico="aether" data-ico-cls="sm"></span>
+                <span id="event-armor-break-text">PHÁ GIÁP BOSS +40% DMG</span>
+              </div>
+              <div id="event-heat" class="event-banner danger hidden">
+                <span class="ico" data-ico="fire" data-ico-cls="sm"></span>
+                <span id="event-heat-text">QUÁ TẢI NHIỆT +45% LASER</span>
+              </div>
+            </div>
           </div>
         </div>
 
         <!-- Right Action Controls -->
         <div class="hud-actions">
-          <button id="btn-upgrades" class="hud-btn btn-cyan" title="Nâng cấp Robot (Phím U)">
-            <span class="btn-emoji">⚡</span>
-            <span class="btn-label">Nâng cấp</span>
+          <button id="btn-maps" class="hud-btn btn-emerald" type="button" title="Bản Đồ 4 Hành Tinh & GPS (Phím Tab)">
+            <span class="ico" data-ico="map"></span>
+            <span class="btn-label">Bản Đồ</span>
+          </button>
+          <button id="btn-crafting" class="hud-btn btn-amber" type="button" title="Xưởng Chế Tạo & Trang Bị Robot (Phím C)">
+            <span class="ico" data-ico="wrench"></span>
+            <span class="btn-label">Chế Tạo</span>
+            <span id="badge-crafting" class="btn-badge hidden">!</span>
+          </button>
+          <button id="btn-upgrades" class="hud-btn btn-cyan" type="button" title="Trạm Nâng Cấp Robot, Máy & Drone (Phím U)">
+            <span class="ico" data-ico="bolt"></span>
+            <span class="btn-label">Nâng Cấp</span>
             <span id="badge-upgrades" class="btn-badge hidden">!</span>
           </button>
-          <button id="btn-reboot" class="hud-btn btn-purple" title="System Reboot / Rebirth (Phím R)">
-            <span class="btn-emoji">❖</span>
+          <button id="btn-talents" class="hud-btn btn-gold" type="button" title="Cây Tài Năng Kỹ Sư 3 Nhánh (Phím T)">
+            <span class="ico" data-ico="talent"></span>
+            <span class="btn-label">Tài Năng</span>
+            <span id="badge-talents" class="btn-badge hidden">0</span>
+          </button>
+          <button id="btn-reboot" class="hud-btn btn-purple" type="button" title="System Reboot / Rebirth (Phím R)">
+            <span class="ico" data-ico="reboot"></span>
             <span class="btn-label">Reboot</span>
             <span id="badge-reboot" class="btn-badge hidden">!</span>
           </button>
-          <button id="btn-achievements" class="hud-btn btn-amber" title="Thành tựu (Phím M)">
-            <span class="btn-emoji">★</span>
-            <span class="btn-label">Mốc</span>
+          <button id="btn-achievements" class="hud-btn btn-icon" type="button" title="Thành tựu & Bonus (Phím M)">
+            <span class="ico" data-ico="star"></span>
           </button>
-          <button id="btn-sound" class="hud-btn btn-icon" title="Bật/Tắt âm thanh">🔊</button>
-          <button id="btn-settings" class="hud-btn btn-icon" title="Cài đặt & Lưu game">⚙</button>
+          <button id="btn-mobile-fullscreen" class="hud-btn btn-icon mobile-only-btn" type="button" title="Toàn màn hình & Xoay ngang">
+            <span class="ico" data-ico="fullscreen"></span>
+          </button>
+          <button id="btn-bgm" class="hud-btn btn-icon" type="button" title="Bật/Tắt nhạc nền Chiptune 8-bit (Mặc định TẮT)">
+            <span class="ico" data-ico="musicOff"></span>
+          </button>
+          <button id="btn-sound" class="hud-btn btn-icon" type="button" title="Bật/Tắt hiệu ứng âm thanh SFX">
+            <span class="ico" data-ico="soundOn"></span>
+          </button>
+          <button id="btn-settings" class="hud-btn btn-icon" type="button" title="Cài đặt & Lưu game">
+            <span class="ico" data-ico="settings"></span>
+          </button>
         </div>
       </header>
 
-      <!-- Left Sidebar: Quest Tracker & Factory Stats -->
+      <!-- Mobile Compact Status Strip (Shown only on phones; toggles full Quest/Stats drawer) -->
+      <div id="mobile-status-strip" class="mobile-status-strip">
+        <button id="mobile-map-btn" class="mobile-chip-btn" type="button" title="Bản Đồ 4 Hành Tinh">
+          <span id="mobile-map-ico" class="ico" data-ico="terra" data-ico-cls="sm"></span>
+          <span id="mobile-map-name">TERRA</span>
+        </button>
+        <div class="mobile-gauge" title="Khiên Robot">
+          <span class="ico" data-ico="shield" data-ico-cls="sm"></span>
+          <div class="mobile-gauge-track"><div id="mobile-shield-fill" class="mobile-gauge-fill cyan"></div></div>
+          <span id="mobile-shield-text">100%</span>
+        </div>
+        <div class="mobile-gauge" title="Balo Quặng">
+          <span class="ico" data-ico="cargo" data-ico-cls="sm"></span>
+          <span id="mobile-cargo-text">0/8</span>
+        </div>
+        <button id="btn-mobile-drawer" class="mobile-chip-btn mobile-drawer-toggle" type="button" title="Mở/Ẩn Nhiệm vụ, Hợp đồng & Kho vật liệu">
+          <span class="ico" data-ico="panel" data-ico-cls="sm"></span>
+          <span id="mobile-drawer-label">Nhiệm vụ</span>
+        </button>
+        <button id="btn-mobile-radar" class="mobile-chip-btn mobile-radar-toggle" type="button" title="Hiện/Ẩn Radar Mini">
+          <span class="ico" data-ico="compass" data-ico-cls="sm"></span>
+        </button>
+      </div>
+
+      <!-- Left Sidebar: Planet Badge, Quest, Contract & Telemetry -->
       <aside class="hud-left">
+        <button class="map-pill-btn" id="hud-map-pill" type="button" title="Bấm để mở Bản Đồ 4 Hành Tinh & GPS (Tab)">
+          <span class="map-pill-left">
+            <span id="hud-map-ico" class="ico" data-ico="terra"></span>
+            <span id="hud-map-name">TERRA OUTPOST</span>
+          </span>
+          <span class="map-pill-kbd">Tab</span>
+        </button>
+
         <div class="quest-card" id="quest-card">
-          <div class="quest-tag">NHIỆM VỤ HIỆN TẠI</div>
-          <div id="quest-title" class="quest-title">Khai thác tài nguyên tại Zone 1</div>
-          <div id="quest-desc" class="quest-desc">Di chuyển (WASD / kéo chuột) tới gần bãi phế liệu phía dưới để Laser tự đào.</div>
+          <div class="quest-tag">NHIỆM VỤ CHÍNH</div>
+          <div id="quest-title" class="quest-title">Khai thác phế liệu đầu tiên</div>
+          <div id="quest-desc" class="quest-desc">Di chuyển tới Zone 1 phía dưới hoặc nhấn [Q] EMP Nova.</div>
           <div class="quest-footer">
             <div class="progress-track thin">
               <div id="quest-fill" class="progress-fill cyan"></div>
             </div>
-            <span id="quest-reward" class="quest-reward">+$25</span>
+            <span id="quest-reward" class="quest-reward">+$50</span>
+          </div>
+        </div>
+
+        <div class="contract-card hidden" id="contract-card">
+          <div class="contract-header">
+            <span class="contract-tag"><span class="ico" data-ico="contract" data-ico-cls="sm"></span> HỢP ĐỒNG KHẨN CẤP</span>
+            <button id="btn-reroll-contract" class="mini-icon-btn" type="button" title="Đổi Hợp đồng khác">
+              <span class="ico" data-ico="refresh" data-ico-cls="sm"></span>
+            </button>
+          </div>
+          <div id="contract-title" class="contract-title">Giao 12 sản phẩm xuất xưởng</div>
+          <div class="quest-footer">
+            <div class="progress-track thin">
+              <div id="contract-fill" class="progress-fill green"></div>
+            </div>
+            <span id="contract-progress" class="contract-prog">0/12</span>
+            <span id="contract-reward" class="quest-reward">+$110</span>
           </div>
         </div>
 
         <div class="mini-stats-card">
+          <!-- Engineer Level & XP Bar -->
           <div class="mini-row">
-            <span class="mini-label">Balo Robot</span>
+            <span class="mini-label"><span class="ico" data-ico="talent" data-ico-cls="sm"></span> <span id="hud-level">Lv.1 Kỹ Sư</span></span>
+            <span id="hud-xp-text" class="mini-val gold-text">0/100 XP</span>
+          </div>
+          <div class="progress-track thin" style="margin-bottom: 6px;">
+            <div id="hud-xp-fill" class="progress-fill purple"></div>
+          </div>
+
+          <div class="mini-row">
+            <span class="mini-label"><span class="ico" data-ico="shield" data-ico-cls="sm"></span> Khiên Robot</span>
+            <span id="hud-shield" class="mini-val cyan-text">100 / 100</span>
+          </div>
+          <div class="progress-track thin" style="margin-bottom: 6px;">
+            <div id="hud-shield-fill" class="progress-fill cyan"></div>
+          </div>
+
+          <div class="mini-row">
+            <span class="mini-label"><span class="ico" data-ico="cargo" data-ico-cls="sm"></span> Balo Robot</span>
             <span id="hud-cargo" class="mini-val">0 / 8</span>
           </div>
           <div class="progress-track thin">
             <div id="hud-cargo-fill" class="progress-fill amber"></div>
           </div>
+
+          <!-- 7-Material Warehouse Strip -->
+          <div class="mat-strip" id="hud-mat-strip" title="Kho Vật Liệu Chế Tạo (Bấm C để mở Xưởng)">
+            <span title="Hợp Kim Thép"><span class="ico" data-ico="alloy" data-ico-cls="sm"></span><b id="mat-alloy">0</b></span>
+            <span title="Vi Mạch Plasma"><span class="ico" data-ico="circuit" data-ico-cls="sm"></span><b id="mat-circuit">0</b></span>
+            <span title="Lõi Lượng Tử"><span class="ico" data-ico="quantumCore" data-ico-cls="sm"></span><b id="mat-quantumCore">0</b></span>
+            <span title="Phôi Dung Nham (Map 2)"><span class="ico" data-ico="magmaIngot" data-ico-cls="sm"></span><b id="mat-magmaIngot">0</b></span>
+            <span title="Mảnh Băng Tinh Vân (Map 3)"><span class="ico" data-ico="cryoShard" data-ico-cls="sm"></span><b id="mat-cryoShard">0</b></span>
+            <span title="Tinh Chất Aether (Map 4)"><span class="ico" data-ico="aetherEssence" data-ico-cls="sm"></span><b id="mat-aetherEssence">0</b></span>
+            <span title="Lõi Boss Vũ Trụ"><span class="ico" data-ico="bossCore" data-ico-cls="sm"></span><b id="mat-bossCore">0</b></span>
+          </div>
+
           <div class="mini-grid">
             <div class="mini-chip">
               <span>Drones</span>
-              <strong id="hud-drones">0 / 4</strong>
+              <strong id="hud-drones">0 / 8</strong>
             </div>
             <div class="mini-chip">
               <span>Công trình</span>
-              <strong id="hud-pads">0 / 22</strong>
+              <strong id="hud-pads">0 / 60</strong>
+            </div>
+            <div class="mini-chip">
+              <span>Combo</span>
+              <strong id="hud-combo">x1.00</strong>
+            </div>
+            <div class="mini-chip">
+              <span>Bạo kích</span>
+              <strong id="hud-crit">5%</strong>
             </div>
           </div>
         </div>
@@ -112,27 +324,69 @@
       <!-- Toast Notifications -->
       <div id="toast-container" class="toast-container"></div>
 
-      <!-- Bottom Bar: Controls Hint & Quick Teleport -->
+      <!-- Bottom Bar -->
       <footer class="hud-bottom">
+        <!-- Mobile Virtual Joystick (Shown only on phone layout; supports multi-touch with skills) -->
+        <div id="mobile-joystick" class="mobile-joystick" aria-label="Cần điều khiển di chuyển">
+          <div class="mobile-joystick-ring">
+            <span class="joy-dir joy-up"></span>
+            <span class="joy-dir joy-down"></span>
+            <span class="joy-dir joy-left"></span>
+            <span class="joy-dir joy-right"></span>
+          </div>
+          <div id="mobile-joystick-knob" class="mobile-joystick-knob"></div>
+        </div>
+
         <div class="controls-hint">
-          <span class="kbd">WASD</span> / <span class="kbd">Kéo chuột</span> Di chuyển
-          <span class="sep">•</span>
+          <span class="kbd">WASD</span> Di chuyển
+          <span class="sep">|</span>
+          <span class="kbd">Tab</span> Bản Đồ
+          <span class="sep">|</span>
+          <span class="kbd">C</span> Chế Tạo
+          <span class="sep">|</span>
           <span class="kbd">U</span> Nâng cấp
-          <span class="sep">•</span>
-          <span class="kbd">R</span> Reboot
-          <span class="sep">•</span>
-          <span class="kbd">Space</span> Về Nhà Máy
-          <span class="sep">•</span>
-          <span class="kbd">Cuộn</span> Zoom
+          <span class="sep">|</span>
+          <span class="kbd">T</span> Tài Năng
+          <span class="sep">|</span>
+          <span class="kbd">Space</span> Căn cứ
+        </div>
+
+        <!-- Active Robot Skill Hotbar -->
+        <div class="skill-bar" aria-label="Kỹ năng Robot">
+          <button id="skill-dash" class="skill-btn" type="button" title="Phase Dash — Lướt né đạn, dung nham & tia laser (Phím Shift)">
+            <span class="skill-kbd">Shift</span>
+            <span class="skill-icon" data-ico="dash" data-ico-cls="lg"></span>
+            <span class="skill-name">Dash</span>
+            <span class="skill-cd-overlay" id="skill-dash-cd"></span>
+          </button>
+          <button id="skill-emp" class="skill-btn" type="button" title="EMP Nova — Phá mỏ, mở Hòm, diệt Bot & XÓA ĐẠN ĐỊCH (Phím Q)">
+            <span class="skill-kbd">Q</span>
+            <span class="skill-icon" data-ico="emp" data-ico-cls="lg"></span>
+            <span class="skill-name">EMP</span>
+            <span class="skill-cd-overlay" id="skill-emp-cd"></span>
+          </button>
+          <button id="skill-hyper" class="skill-btn" type="button" title="Hyperbeam Overdrive — Siêu tia vàng x2.1 DMG & 100% Crit (Phím E)">
+            <span class="skill-kbd">E</span>
+            <span class="skill-icon" data-ico="hyper" data-ico-cls="lg"></span>
+            <span class="skill-name">Hyper</span>
+            <span class="skill-cd-overlay" id="skill-hyper-cd"></span>
+          </button>
+          <button id="skill-oc" class="skill-btn skill-oc" type="button" title="Super Overclock — Kích hoạt khi thanh sạc 100% (Phím F)">
+            <span class="skill-kbd">F</span>
+            <span class="skill-icon" data-ico="fire" data-ico-cls="lg"></span>
+            <span class="skill-name">Overclock</span>
+            <span class="skill-cd-overlay" id="skill-oc-cd"></span>
+          </button>
         </div>
 
         <div class="bottom-right-cluster">
-          <button id="btn-home" class="hud-btn btn-subtle" title="Dịch chuyển nhanh về Nhà Máy (Space)">
-            ⌂ Về Nhà Máy
+          <button id="btn-home" class="hud-btn btn-subtle" type="button" title="Dịch chuyển nhanh về Căn cứ (Space)">
+            <span class="ico" data-ico="home"></span>
+            <span>Căn Cứ</span>
           </button>
-          <div class="minimap-shell">
+          <div class="minimap-shell" title="Click ô xanh dương (Trạm) để dịch chuyển nhanh • Click vùng trống để cắm cờ GPS">
             <canvas id="minimap-canvas" width="164" height="138"></canvas>
-            <span class="minimap-label">RADAR</span>
+            <span class="minimap-label">RADAR • CLICK</span>
           </div>
         </div>
       </footer>
@@ -140,15 +394,101 @@
 
     <!-- Modal Backdrop -->
     <div id="modal-backdrop" class="modal-backdrop hidden">
-      <!-- Upgrades Modal -->
-      <section id="modal-upgrades" class="modal-card hidden" role="dialog" aria-label="Trạm Nâng Cấp Robot">
+      <!-- Map Warp Selector + Blueprint GPS Modal -->
+      <section id="modal-maps" class="modal-card modal-wide hidden" role="dialog" aria-label="Bản Đồ 4 Hành Tinh">
         <div class="modal-header">
           <div>
-            <div class="modal-eyebrow">UPGRADE TERMINAL</div>
-            <h2 class="modal-title">Nâng Cấp Robot & Tự Động Hóa</h2>
+            <div class="modal-eyebrow">INTERPLANETARY WARP NETWORK // 4 MAPS • 12 RELICS</div>
+            <h2 class="modal-title">Bản Đồ 4 Hành Tinh, Cổ Vật & Dịch Chuyển Nhanh</h2>
           </div>
-          <button class="modal-close" data-close="true">✕</button>
+          <button class="modal-close" type="button" data-close="true"><span class="ico" data-ico="close"></span></button>
         </div>
+        <div class="modal-body" id="maps-list"></div>
+      </section>
+
+      <!-- Engineer Talent Tree Modal [T] -->
+      <section id="modal-talents" class="modal-card modal-xl hidden" role="dialog" aria-label="Cây Tài Năng Kỹ Sư">
+        <div class="modal-header">
+          <div>
+            <div class="modal-eyebrow amber">ENGINEER SPECIALIZATION // 3 BRANCHES</div>
+            <h2 class="modal-title">Cây Tài Năng Kỹ Sư (Vĩnh Viễn Qua Reboot)</h2>
+          </div>
+          <div class="modal-header-right">
+            <div class="modal-wallet gold-wallet">
+              <span class="ico" data-ico="talent" data-ico-cls="sm"></span>
+              <span>Điểm còn:</span>
+              <strong id="talent-points-val">0</strong>
+            </div>
+            <button id="btn-reset-talents" class="hud-btn btn-subtle" type="button" title="Hoàn trả toàn bộ điểm Tài Năng miễn phí">
+              <span class="ico" data-ico="refresh" data-ico-cls="sm"></span>
+              <span>Đặt lại</span>
+            </button>
+            <button class="modal-close" type="button" data-close="true"><span class="ico" data-ico="close"></span></button>
+          </div>
+        </div>
+        <div class="talent-xp-banner" id="talent-xp-banner">
+          Kỹ Sư Lv.1 • Tiến độ XP: 0 / 100 — Đào mỏ, phá Hòm Tiếp Tế, kích Đền Dữ Liệu & diệt Boss để lên cấp!
+        </div>
+        <div class="modal-body">
+          <div id="talents-grid" class="talents-grid"></div>
+        </div>
+      </section>
+
+      <!-- Crafting & Robot Gear Workshop Modal -->
+      <section id="modal-crafting" class="modal-card modal-wide hidden" role="dialog" aria-label="Xưởng Chế Tạo & Trang Bị">
+        <div class="modal-header">
+          <div>
+            <div class="modal-eyebrow amber">CYBER WORKSHOP & GEAR FOUNDRY</div>
+            <h2 class="modal-title">Xưởng Chế Tạo Linh Kiện & Trang Bị Robot</h2>
+          </div>
+          <div class="modal-header-right">
+            <div class="modal-wallet">
+              <span>Số dư:</span>
+              <strong id="craft-credits">$0</strong>
+            </div>
+            <button class="modal-close" type="button" data-close="true"><span class="ico" data-ico="close"></span></button>
+          </div>
+        </div>
+        <div class="warehouse-bar" id="craft-warehouse-bar"></div>
+        <div class="modal-toolbar">
+          <div class="tab-group" id="crafting-tabs">
+            <button class="tab-btn active" type="button" data-ctab="recipes"><span class="ico" data-ico="wrench" data-ico-cls="sm"></span> Lõi Warp & Chế Tạo Chính</button>
+            <button class="tab-btn" type="button" data-ctab="gear"><span class="ico" data-ico="shield" data-ico-cls="sm"></span> Trang Bị Robot (12 Module)</button>
+          </div>
+        </div>
+        <div class="modal-body" id="crafting-list"></div>
+      </section>
+
+      <!-- Upgrades Modal -->
+      <section id="modal-upgrades" class="modal-card modal-wide hidden" role="dialog" aria-label="Trạm Nâng Cấp">
+        <div class="modal-header">
+          <div>
+            <div class="modal-eyebrow">UPGRADE TERMINAL // v5.0</div>
+            <h2 class="modal-title">Trạm Nâng Cấp Robot, Nhà Máy, Drone & Tự Động AFK</h2>
+          </div>
+          <div class="modal-header-right">
+            <div class="modal-wallet">
+              <span>Số dư:</span>
+              <strong id="modal-credits">$0</strong>
+            </div>
+            <button class="modal-close" type="button" data-close="true"><span class="ico" data-ico="close"></span></button>
+          </div>
+        </div>
+
+        <div class="modal-toolbar">
+          <div class="tab-group" id="upgrade-tabs">
+            <button class="tab-btn active" type="button" data-tab="robot"><span class="ico" data-ico="robot" data-ico-cls="sm"></span> Robot & Khiên</button>
+            <button class="tab-btn" type="button" data-tab="factory"><span class="ico" data-ico="factory" data-ico-cls="sm"></span> Máy Móc (4 Map)</button>
+            <button class="tab-btn" type="button" data-tab="drones"><span class="ico" data-ico="drone" data-ico-cls="sm"></span> Đội Drone AI</button>
+            <button class="tab-btn" type="button" data-tab="afk"><span class="ico" data-ico="battery" data-ico-cls="sm"></span> Tự Động AFK</button>
+          </div>
+          <div class="buy-mode-group" id="buy-mode-group" title="Số cấp mua mỗi lần bấm">
+            <button class="mode-pill active" type="button" data-buymode="1">x1</button>
+            <button class="mode-pill" type="button" data-buymode="5">x5</button>
+            <button class="mode-pill" type="button" data-buymode="max">MAX</button>
+          </div>
+        </div>
+
         <div class="modal-body" id="upgrades-list"></div>
       </section>
 
@@ -156,10 +496,10 @@
       <section id="modal-reboot" class="modal-card modal-wide hidden" role="dialog" aria-label="System Reboot">
         <div class="modal-header">
           <div>
-            <div class="modal-eyebrow purple">SYSTEM REBOOT v2.0 // PRESTIGE</div>
-            <h2 class="modal-title">Khởi Động Lại Nhà Máy & Cây Lượng Tử</h2>
+            <div class="modal-eyebrow purple">SYSTEM REBOOT v4.0 // PRESTIGE</div>
+            <h2 class="modal-title">Khởi Động Lại Đế Chế & Cây Lượng Tử</h2>
           </div>
-          <button class="modal-close" data-close="true">✕</button>
+          <button class="modal-close" type="button" data-close="true"><span class="ico" data-ico="close"></span></button>
         </div>
         <div class="modal-body">
           <div class="reboot-hero">
@@ -174,19 +514,19 @@
               </div>
               <div class="reboot-stat-line">
                 <span>Quantum Chips đang có:</span>
-                <strong id="reboot-current-chips" class="text-purple">0 ◆ (+0% thu nhập)</strong>
+                <strong id="reboot-current-chips" class="text-purple">0 QC (+0% thu nhập)</strong>
               </div>
               <div class="reboot-stat-line">
                 <span>Nhận thêm khi Reboot:</span>
-                <strong id="reboot-pending-chips" class="text-gold">+0 ◆</strong>
+                <strong id="reboot-pending-chips" class="text-gold">+0 QC</strong>
               </div>
             </div>
             <div class="reboot-hero-right">
-              <button id="btn-do-reboot" class="reboot-cta" disabled>
+              <button id="btn-do-reboot" class="reboot-cta" type="button" disabled>
                 KÍCH HOẠT SYSTEM REBOOT
               </button>
               <p id="reboot-hint" class="reboot-hint">
-                Đạt ít nhất $1.00M tổng thu nhập hoặc hoàn thiện AGI Core để nhận Quantum Chips.
+                Đạt ít nhất $4.00B tổng thu nhập hoặc hoàn thiện AGI Core (3/3) để nhận Quantum Chips.
               </p>
             </div>
           </div>
@@ -200,10 +540,13 @@
       <section id="modal-achievements" class="modal-card hidden" role="dialog" aria-label="Thành tựu">
         <div class="modal-header">
           <div>
-            <div class="modal-eyebrow amber">FACTORY MILESTONES</div>
-            <h2 class="modal-title">Thành Tựu & Phần Thưởng</h2>
+            <div class="modal-eyebrow amber">FACTORY MILESTONES // 20 ACHIEVEMENTS</div>
+            <h2 class="modal-title">Thành Tựu & Thưởng Vĩnh Viễn</h2>
           </div>
-          <button class="modal-close" data-close="true">✕</button>
+          <button class="modal-close" type="button" data-close="true"><span class="ico" data-ico="close"></span></button>
+        </div>
+        <div class="ach-bonus-banner" id="ach-bonus-banner">
+          Đã mở 0/20 mốc • Bonus thu nhập vĩnh viễn: <strong>+0%</strong> (+3% mỗi thành tựu)
         </div>
         <div class="modal-body" id="achievements-list"></div>
       </section>
@@ -215,52 +558,178 @@
             <div class="modal-eyebrow">SYSTEM & PERSISTENCE</div>
             <h2 class="modal-title">Cài Đặt & Quản Lý Save</h2>
           </div>
-          <button class="modal-close" data-close="true">✕</button>
+          <button class="modal-close" type="button" data-close="true"><span class="ico" data-ico="close"></span></button>
         </div>
         <div class="modal-body settings-body">
           <div class="setting-row">
             <div>
-              <strong>Âm thanh Web Audio SFX</strong>
-              <p>Hiệu ứng đào, nạp tiền Buy Pad, mở khóa máy móc.</p>
+              <strong>Hiệu ứng âm thanh ZzFX (SFX)</strong>
+              <p>Âm thanh 16-bit ZzFX: đào mỏ leo thang combo, EMP, Boost Pad, Cổ Vật & Boss.</p>
             </div>
-            <button id="setting-sound-toggle" class="hud-btn btn-cyan">Đang BẬT</button>
+            <div class="audio-ctrl-group">
+              <div class="vol-slider-wrap">
+                <input id="setting-sfx-vol" class="px-slider" type="range" min="0" max="100" step="5" value="75" aria-label="Âm lượng SFX" />
+                <span id="setting-sfx-vol-val" class="vol-val">75%</span>
+              </div>
+              <button id="setting-sound-toggle" class="hud-btn btn-cyan" type="button">Đang BẬT</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div>
+              <strong>Nhạc nền Chiptune 16-Bit 5 Kênh (BGM)</strong>
+              <p>4 bản nhạc 64 bước riêng cho 4 hành tinh, tự tăng nhịp khi Overclock/Boss (mặc định TẮT).</p>
+            </div>
+            <div class="audio-ctrl-group">
+              <div class="vol-slider-wrap">
+                <input id="setting-bgm-vol" class="px-slider" type="range" min="0" max="100" step="5" value="55" aria-label="Âm lượng BGM" />
+                <span id="setting-bgm-vol-val" class="vol-val">55%</span>
+              </div>
+              <button id="setting-bgm-toggle" class="hud-btn btn-subtle" type="button">Đang TẮT</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div>
+              <strong>Kích thước Giao Diện (GUI & Chữ HUD)</strong>
+              <p>Phóng to/thu nhỏ toàn bộ thanh HUD, nút bấm, khung nhiệm vụ, Minimap và bảng hộp thoại.</p>
+            </div>
+            <div class="audio-ctrl-group">
+              <div class="scale-preset-group" id="ui-scale-presets">
+                <button class="scale-chip" type="button" data-uiscale="0.9">90%</button>
+                <button class="scale-chip" type="button" data-uiscale="1">100%</button>
+                <button class="scale-chip" type="button" data-uiscale="1.15">115%</button>
+                <button class="scale-chip" type="button" data-uiscale="1.3">130%</button>
+              </div>
+              <div class="vol-slider-wrap">
+                <input id="setting-ui-scale" class="px-slider" type="range" min="85" max="135" step="5" value="105" aria-label="Kích thước giao diện" />
+                <span id="setting-ui-scale-val" class="vol-val">105%</span>
+              </div>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div>
+              <strong>Cỡ chữ trên Bản Đồ (Chữ trong game)</strong>
+              <p>Tăng kích thước tên khu vực, Buy Pad, máy móc, Cổ Vật và số tiền bay trên màn hình chơi.</p>
+            </div>
+            <div class="audio-ctrl-group">
+              <div class="scale-preset-group" id="text-scale-presets">
+                <button class="scale-chip" type="button" data-textscale="1">100%</button>
+                <button class="scale-chip" type="button" data-textscale="1.15">115%</button>
+                <button class="scale-chip" type="button" data-textscale="1.3">130%</button>
+                <button class="scale-chip" type="button" data-textscale="1.45">145%</button>
+              </div>
+              <div class="vol-slider-wrap">
+                <input id="setting-text-scale" class="px-slider" type="range" min="85" max="150" step="5" value="115" aria-label="Cỡ chữ trên bản đồ" />
+                <span id="setting-text-scale-val" class="vol-val">115%</span>
+              </div>
+            </div>
           </div>
           <div class="setting-row">
             <div>
               <strong>Tự động lưu (Auto-Save)</strong>
               <p id="setting-last-save">Lưu tự động vào trình duyệt mỗi 10 giây.</p>
             </div>
-            <button id="btn-manual-save" class="hud-btn btn-subtle">Lưu ngay</button>
+            <button id="btn-manual-save" class="hud-btn btn-subtle" type="button">Lưu ngay</button>
           </div>
           <div class="setting-block">
             <strong>Xuất / Nhập mã Save (Base64)</strong>
             <p>Sao lưu tiến độ sang trình duyệt hoặc máy khác.</p>
             <textarea id="save-code-box" rows="3" placeholder="Nhấn 'Xuất mã' hoặc dán mã Save vào đây..."></textarea>
             <div class="setting-actions">
-              <button id="btn-export-save" class="hud-btn btn-cyan">Xuất mã Save</button>
-              <button id="btn-import-save" class="hud-btn btn-amber">Nhập mã Save</button>
-              <button id="btn-hard-reset" class="hud-btn btn-danger">Xóa toàn bộ Save</button>
+              <button id="btn-export-save" class="hud-btn btn-cyan" type="button">Xuất mã Save</button>
+              <button id="btn-import-save" class="hud-btn btn-amber" type="button">Nhập mã Save</button>
+              <button id="btn-hard-reset" class="hud-btn btn-danger" type="button">Xóa toàn bộ Save</button>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- Offline Earnings Welcome Modal -->
-      <section id="modal-offline" class="modal-card hidden" role="dialog" aria-label="Thu nhập ngoại tuyến">
+      <!-- Offline AFK Detailed Report Modal -->
+      <section id="modal-offline" class="modal-card modal-wide hidden" role="dialog" aria-label="Báo Cáo Tự Động Hóa AFK">
         <div class="modal-header">
           <div>
-            <div class="modal-eyebrow">WELCOME BACK, ENGINEER</div>
-            <h2 class="modal-title">Nhà Máy Đã Tự Chạy Khi Bạn Vắng Mặt</h2>
+            <div class="modal-eyebrow">OFFLINE AUTOMATION REPORT // AFK v5.0</div>
+            <h2 class="modal-title">Báo Cáo Tự Động Hóa Khi Ngoại Tuyến</h2>
           </div>
-          <button class="modal-close" data-close="true">✕</button>
+          <button class="modal-close" type="button" data-close="true"><span class="ico" data-ico="close"></span></button>
         </div>
         <div class="modal-body offline-body">
           <p id="offline-duration" class="offline-sub">Thời gian vắng mặt: 0 phút</p>
-          <div id="offline-amount" class="offline-big">+$0</div>
-          <p class="offline-note">Dây chuyền Auto-Dropper và đội Drone đã tiếp tục sản xuất trong lúc bạn rời đi (tối đa 8 tiếng).</p>
-          <button id="btn-claim-offline" class="reboot-cta">NHẬN THƯỞNG NGAY</button>
+
+          <div id="offline-locked-box" class="offline-locked-box hidden">
+            <div class="offline-locked-title">CHƯA KÍCH HOẠT TỰ ĐỘNG HÓA NGOẠI TUYẾN</div>
+            <p class="offline-note">
+              Nhà máy đã tạm dừng khi bạn thoát game vì bạn chưa mua <strong>Bộ Điều Khiển AFK ($2,500)</strong> trong Trạm Nâng Cấp <strong>[U] -> Tự Động AFK</strong>. Mở khóa để tự kiếm tiền (hiệu suất 22%-45%), gom vật liệu và tự nâng cấp máy móc theo quy trình!
+            </p>
+          </div>
+
+          <div id="offline-main-wrap" class="offline-main-wrap">
+            <div class="offline-hero-row">
+              <div>
+                <div class="offline-net-label">TIỀN THỰC NHẬN (SAU CHI TỰ ĐỘNG HÓA)</div>
+                <div id="offline-amount" class="offline-big">+$0</div>
+              </div>
+              <div id="offline-summary-grid" class="offline-summary-grid"></div>
+            </div>
+
+            <div class="offline-section-label">SẢN LƯỢNG & VẬT LIỆU THEO TỪNG HÀNH TINH</div>
+            <div id="offline-map-list" class="offline-map-grid"></div>
+
+            <div id="offline-log-section" class="offline-log-section">
+              <div class="offline-section-label">NHẬT KÝ TỰ ĐỘNG HÓA THEO QUY TRÌNH</div>
+              <div id="offline-log-list" class="offline-log-box"></div>
+            </div>
+          </div>
+
+          <p id="offline-note" class="offline-note">
+            Lưu ý: Thu nhập AFK luôn được khống chế thấp hơn chơi trực tiếp (22%-45% công suất thụ động, không tính Combo/Overclock/Boss).
+          </p>
+          <button id="btn-claim-offline" class="reboot-cta" type="button">NHẬN BÁO CÁO & ÁP DỤNG</button>
         </div>
       </section>
+
+      <!-- Legacy v2 -> v4 Migration Prompt -->
+      <section id="modal-migration" class="modal-card hidden" role="dialog" aria-label="Cập nhật cân bằng v4.0">
+        <div class="modal-header">
+          <div>
+            <div class="modal-eyebrow amber">UPDATE v4.0 // PIXEL MULTI-PLANET EDITION</div>
+            <h2 class="modal-title">Phát Hiện Save Cũ Bị Lạm Phát Tiền/Chip</h2>
+          </div>
+          <button class="modal-close" type="button" data-close="true"><span class="ico" data-ico="close"></span></button>
+        </div>
+        <div class="modal-body offline-body">
+          <p id="migration-info" class="offline-sub">Save cũ của bạn đang có hàng chục ngàn Quantum Chips từ phiên bản v2.0.</p>
+          <p class="offline-note">
+            Bản <strong>v4.0 Pixel Edition</strong> thêm <strong>4 Hành Tinh</strong>, <strong>12 Tài Năng</strong>, <strong>12 Trang Bị Robot</strong>, <strong>Hòm Tiếp Tế & Đền Dữ Liệu</strong> và <strong>Boss 2 Pha</strong>. Chọn cách bắt đầu:
+          </p>
+          <div style="display:flex; flex-direction:column; gap:10px; width:100%; margin-top:6px;">
+            <button id="btn-migrate-fresh" class="reboot-cta" type="button">BẮT ĐẦU MỚI v4.0 TỪ ĐẦU (KHUYÊN DÙNG)</button>
+            <button id="btn-migrate-rebalance" class="hud-btn btn-cyan" style="justify-content:center; padding:11px;" type="button">CHUYỂN ĐỔI SAVE CŨ (CÂN CHỈNH CHIP VỀ MỨC CHUẨN)</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Mobile Portrait Rotate-to-Landscape Prompt Overlay -->
+    <div id="mobile-rotate-overlay" class="mobile-rotate-overlay hidden" role="dialog" aria-label="Gợi ý xoay ngang màn hình">
+      <div class="mobile-rotate-card">
+        <div class="mobile-rotate-ico">
+          <span class="ico" data-ico="phoneRotate" data-ico-cls="lg"></span>
+        </div>
+        <div class="mobile-rotate-eyebrow">MOBILE LANDSCAPE MODE</div>
+        <h2 class="mobile-rotate-title">XOAY NGANG MÀN HÌNH ĐỂ CHƠI TỐT NHẤT</h2>
+        <p class="mobile-rotate-desc">
+          Giao diện xoay ngang tối ưu cho điện thoại: cần điều khiển ngón trái, cụm kỹ năng ngón phải, bản đồ rộng và không bị che tầm nhìn.
+        </p>
+        <div class="mobile-rotate-actions">
+          <button id="btn-enter-landscape" class="pixel-cta primary" type="button">
+            <span class="ico" data-ico="fullscreen"></span>
+            <span>XOAY NGANG & TOÀN MÀN HÌNH</span>
+          </button>
+          <button id="btn-continue-portrait" class="pixel-cta secondary" type="button">
+            <span>Tiếp tục chơi màn hình dọc</span>
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 
